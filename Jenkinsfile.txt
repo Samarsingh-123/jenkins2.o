@@ -1,14 +1,70 @@
-pipeline {
-  agent any
-  stages {
-    stage('Deploy') {
-      steps {
-        sh 'rsync -av --delete --exclude=.git --exclude=Jenkinsfile --rsync-path="sudo rsync" ./ deploy@192.168.159.128:/var/lib/docker/volumes/jenkins_vol/_data/'
-      }
+pipeline{
+    agent any
+    stages{
+        stage('download source code'){
+            steps{
+            git(
+            url: 'https://github.com/mahirgupta12/studentlab.git/',
+            branch: 'main',
+            credentialsId: 'githubcred'
+            )
+         }
+       }
+       stage('listing the data'){
+           steps{
+               sh 'ls -a'
+           }
+       }
+       stage('docker container data'){
+           steps{
+               sh '''
+               rsync -av --delete ./ deploy@192.168.159.128:/var/lib/docker/volumes/apachevol/_data
+               '''
+           }
+       }
+       stage('verify deployment'){
+           steps{
+               sh ''' 
+               curl -f http://192.168.159.128:8081'''
+           }
+       }
+     }
+}
+
+post {
+    success {
+        emailext(
+            subject: "SUCCESS: StudentLab Deployment",
+            body: """
+Hello,
+
+StudentLab pipeline completed successfully.
+
+Job: ${env.JOB_NAME}
+Build Number: ${env.BUILD_NUMBER}
+Build URL: ${env.BUILD_URL}
+
+Your website has been deployed successfully.
+""",
+            to: "samarsinghparihar2808@gmail.com"
+        )
     }
-  }
-  post {
-    success { emailext to: 'samarsinghparihar2808@gmail.com', subject: 'Deploy SUCCESS', body: "${env.BUILD_URL}" }
-    failure { emailext to: 'samarsinghparihar2808@gmail.com', subject: 'Deploy FAILED', body: "${env.BUILD_URL}" }
-  }
+
+    failure {
+        emailext(
+            subject: "FAILURE: StudentLab Deployment",
+            body: """
+Hello,
+
+StudentLab pipeline failed.
+
+Job: ${env.JOB_NAME}
+Build Number: ${env.BUILD_NUMBER}
+Build URL: ${env.BUILD_URL}
+
+Please check the Jenkins console output.
+""",
+            to: "samarsinghparihar2808@gmail.com"
+        )
+    }
 }
